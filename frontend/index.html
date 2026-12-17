@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JamHub — Музыкальное сообщество</title>
+  <style>
+    :root {
+      --primary: #C96A00;
+      --primary-dark: #A85700;
+      --bg: #FDF6EC;
+      --card: #FFFFFF;
+      --border: #EFE2CF;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --chip-bg: #FFF7EB;
+      --success: #15803D;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #E5DDD0; display: flex; justify-content: center; min-height: 100vh; color: var(--text); }
+    .app-shell {
+      width: 100%; max-width: 430px; min-height: 100vh; background: var(--bg);
+      display: flex; flex-direction: column; position: relative; box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+    }
+    header.topbar {
+      background: var(--primary); color: #fff; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .brand { font-size: 21px; font-weight: 800; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .btn-ghost {
+      background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35);
+      padding: 6px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px;
+    }
+    main { flex: 1; padding: 14px 14px 82px; overflow-y: auto; }
+    .search-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 14px; display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .search-box input { border: none; outline: none; width: 100%; font-size: 14px; background: transparent; color: var(--text); }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      background: #fff; border: 1px solid var(--border); color: var(--text);
+      padding: 6px 13px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      cursor: pointer; white-space: nowrap; transition: 0.15s;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 12px; }
+    .filter-row select {
+      border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 5px 8px; font-size: 12px; color: var(--text);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(180,120,40,0.06);
+    }
+    .user-card { display: flex; gap: 12px; align-items: flex-start; }
+    .avatar {
+      width: 54px; height: 54px; border-radius: 50%; background: #EFE2CF; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--primary);
+      overflow: hidden; object-fit: cover; border: 2px solid #F7E8D0; font-size: 18px;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .match-badge {
+      background: #FEF3C7; color: #B45309; font-size: 11px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+    }
+    .user-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .user-bio { font-size: 13px; margin-top: 6px; line-height: 1.35; color: #374151; }
+    .card-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    .tag-online { font-size: 11px; color: var(--success); font-weight: 600; }
+    .btn-primary {
+      background: var(--primary); color: #fff; border: none; border-radius: 9px;
+      padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline {
+      background: #fff; color: var(--primary); border: 1px solid var(--primary); border-radius: 9px;
+      padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .profile-hero {
+      background: #fff; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; margin-bottom: 12px;
+    }
+    .profile-photo-box {
+      width: 100%; height: 240px; background: #F5E9D6; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; position: relative; color: #9CA3AF; font-size: 20px; font-weight: 700;
+    }
+    .profile-photo-box img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-upload-btn {
+      position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.65); color: #fff;
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; border: none;
+    }
+    .profile-body { padding: 14px; }
+    .profile-title { font-size: 20px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .profile-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .chat-item { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .chat-preview { flex: 1; min-width: 0; }
+    .chat-last { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .chat-thread { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .bubble { max-width: 80%; padding: 9px 13px; border-radius: 14px; font-size: 14px; line-height: 1.35; }
+    .bubble.me { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.them { align-self: flex-start; background: #fff; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .chat-input-bar { display: flex; gap: 8px; margin-top: 8px; }
+    .chat-input-bar input { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; width: 100%; max-width: 430px; background: #fff;
+      border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 0 10px; z-index: 25;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-icon { font-size: 18px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 390px; border-radius: 16px; padding: 18px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h3 { font-size: 18px; margin-bottom: 12px; color: var(--primary); }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid #D1D5DB; border-radius: 9px; font-size: 14px;
+    }
+    .section-hdr { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 10px; }
+    .section-hdr h2 { font-size: 16px; font-weight: 700; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff;
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 100; display: none;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">🎵 JamHub</div>
+    <div class="topbar-right">
+      <span id="headerUserLabel">Гость</span>
+      <button class="btn-ghost" id="authActionBtn" onclick="openAuthModal()">Войти</button>
+    </div>
+  </header>
+
+  <main id="mainContent">
+    <!-- TAB 1: SEARCH -->
+    <section id="tab-search">
+      <div class="search-box">
+        <span>🔍</span>
+        <input id="searchInput" type="text" placeholder="Поиск по имени, жанру, инструменту..." oninput="loadUsers()" />
+      </div>
+      <div class="chips" id="instrumentChips">
+        <button class="chip active" onclick="setInstrument('', this)">Все</button>
+        <button class="chip" onclick="setInstrument('Гитара', this)">Гитара</button>
+        <button class="chip" onclick="setInstrument('Бас', this)">Бас</button>
+        <button class="chip" onclick="setInstrument('Вокал', this)">Вокал</button>
+        <button class="chip" onclick="setInstrument('Ударные', this)">Ударные</button>
+      </div>
+      <div class="filter-row">
+        <select id="cityFilter" onchange="loadUsers()">
+          <option value="">Все города</option>
+          <option value="Москва">Москва</option>
+          <option value="Санкт-Петербург">Санкт-Петербург</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="companyFilter" onchange="loadUsers()" /> Ищут компанию на концерт
+        </label>
+      </div>
+      <div id="usersList"></div>
+    </section>
+
+    <!-- TAB 2: EVENTS & COMMUNITIES -->
+    <section id="tab-events" class="hidden">
+      <div class="section-hdr">
+        <h2>Локальные события</h2>
+        <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="openEventModal()">+ Создать</button>
+      </div>
+      <div id="eventsList"></div>
+      <div class="section-hdr" style="margin-top:16px;">
+        <h2>Сообщества</h2>
+      </div>
+      <div id="communitiesList"></div>
+    </section>
+
+    <!-- TAB 3: CHATS -->
+    <section id="tab-chats" class="hidden">
+      <div id="chatListView">
+        <div class="section-hdr"><h2>Сообщения</h2></div>
+        <div id="chatsList"></div>
+      </div>
+      <div id="chatThreadView" class="hidden">
+        <div class="section-hdr">
+          <button class="btn-outline" style="padding:5px 10px;font-size:12px;" onclick="closeChatThread()">← Назад</button>
+          <h2 id="chatPeerName">Чат</h2>
+          <span></span>
+        </div>
+        <div class="chat-thread" id="chatMessages"></div>
+        <div class="chat-input-bar">
+          <input id="chatInput" type="text" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter')sendMessage()" />
+          <button class="btn-primary" onclick="sendMessage()">Отпр.</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PROFILE -->
+    <section id="tab-profile" class="hidden">
+      <div id="profileGuest" class="card" style="text-align:center;padding:28px 16px;">
+        <h3 style="margin-bottom:8px;">Создайте профиль в JamHub</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Загрузите фото, укажите инструмент и любимые жанры, чтобы общаться и находить команду.</p>
+        <button class="btn-primary" onclick="openAuthModal()">Войти / Регистрация</button>
+      </div>
+      <div id="profileLogged" class="hidden">
+        <div class="profile-hero">
+          <div class="profile-photo-box" id="profilePhotoBox">
+            <span id="profilePhotoPlaceholder">ФОТО</span>
+            <img id="profilePhotoImg" class="hidden" alt="Фото профиля" />
+            <label class="photo-upload-btn">
+              📷 Загрузить фото
+              <input type="file" accept="image/*" class="hidden" onchange="uploadProfilePhoto(this)" />
+            </label>
+          </div>
+          <div class="profile-body">
+            <div class="profile-title">
+              <span id="profName">Имя</span>
+              <button class="btn-outline" style="padding:4px 10px;font-size:12px;" onclick="openEditProfileModal()">✎ Ред.</button>
+            </div>
+            <div class="profile-sub" id="profMeta">Город • Роль</div>
+            <p style="margin-top:10px;font-size:13px;font-weight:700;">О себе</p>
+            <p class="user-bio" id="profBio">...</p>
+            <p style="margin-top:8px;font-size:12px;color:var(--muted);" id="profGenres"></p>
+          </div>
+        </div>
+        <button class="btn-outline" style="width:100%;" onclick="logout()">Выйти из аккаунта</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('search', this)"><span class="nav-icon">🔍</span>Поиск</button>
+    <button class="nav-btn" onclick="switchTab('events', this)"><span class="nav-icon">🎸</span>События</button>
+    <button class="nav-btn" onclick="switchTab('chats', this)"><span class="nav-icon">💬</span>Чаты</button>
+    <button class="nav-btn" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span>Профиль</button>
+  </nav>
+</div>
+
+<!-- AUTH MODAL -->
+<div class="modal-backdrop" id="authModal">
+  <div class="modal">
+    <h3 id="authTitle">Вход в JamHub</h3>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="chip active" id="modeLoginBtn" onclick="setAuthMode('login')">Вход</button>
+      <button class="chip" id="modeRegBtn" onclick="setAuthMode('register')">Регистрация</button>
+    </div>
+    <div id="loginFields">
+      <div class="form-group"><label>Email</label><input id="loginEmail" value="dmitry@jamhub.ru" /></div>
+      <div class="form-group"><label>Пароль</label><input id="loginPass" type="password" value="jamhub123" /></div>
+    </div>
+    <div id="regFields" class="hidden">
+      <div class="form-group"><label>Имя *</label><input id="regName" placeholder="Дмитрий Левитан" /></div>
+      <div class="form-group"><label>Email *</label><input id="regEmail" placeholder="email@example.com" /></div>
+      <div class="form-group"><label>Пароль *</label><input id="regPass" type="password" placeholder="Минимум 6 символов" /></div>
+      <div class="form-group">
+        <label>Роль *</label>
+        <select id="regRole" onchange="toggleInstrumentReq()">
+          <option value="Музыкант">Музыкант</option>
+          <option value="Меломан">Меломан</option>
+          <option value="Любитель музыки">Простой любитель музыки</option>
+          <option value="Организатор">Организатор концертов</option>
+        </select>
+      </div>
+      <div class="form-group" id="regInstrumentGroup"><label>Инструмент (обязательно для музыканта)</label><input id="regInstrument" placeholder="Гитара / Вокал / Бас" /></div>
+      <div class="form-group"><label>Город *</label><input id="regCity" value="Москва" /></div>
+      <div class="form-group"><label>Любимые жанры</label><input id="regGenres" value="Рок, Инди" /></div>
+      <div class="form-group"><label>Фото профиля (обязательно)</label><input id="regPhotoFile" type="file" accept="image/*" /></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn-primary" style="flex:1;" onclick="submitAuth()">Продолжить</button>
+      <button class="btn-outline" onclick="closeModal('authModal')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- EVENT CREATE MODAL -->
+<div class="modal-backdrop" id="eventModal">
+  <div class="modal">
+    <h3>Новое событие</h3>
+    <div class="form-group"><label>Название</label><input id="evTitle" placeholder="Акустический джем" /></div>
+    <div class="form-group"><label>Дата</label><input id="evDate" type="date" value="2026-12-28" /></div>
+    <div class="form-group"><label>Время</label><input id="evTime" type="time" value="19:00" /></div>
+    <div class="form-group"><label>Город</label><input id="evCity" value="Москва" /></div>
+    <div class="form-group"><label>Адрес</label><input id="evAddress" placeholder="ул. Покровка, 12" /></div>
+    <div class="form-group"><label>Описание</label><textarea id="evDesc" rows="3" placeholder="Формат, аппаратура, условия входа..."></textarea></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-primary" style="flex:1;" onclick="createEvent()">Опубликовать</button>
+      <button class="btn-outline" onclick="closeModal('eventModal')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT PROFILE MODAL -->
+<div class="modal-backdrop" id="editProfileModal">
+  <div class="modal">
+    <h3>Редактировать профиль</h3>
+    <div class="form-group"><label>Имя</label><input id="editName" /></div>
+    <div class="form-group"><label>Город</label><input id="editCity" /></div>
+    <div class="form-group"><label>Инструмент</label><input id="editInstrument" /></div>
+    <div class="form-group"><label>Жанры</label><input id="editGenres" /></div>
+    <div class="form-group"><label>О себе</label><textarea id="editBio" rows="3"></textarea></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-primary" style="flex:1;" onclick="saveProfileEdit()">Сохранить</button>
+      <button class="btn-outline" onclick="closeModal('editProfileModal')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = window.location.origin.includes('8080') ? 'http://localhost:8000' : '';
+let token = localStorage.getItem('jamhub_token') || '';
+let currentUser = null;
+let selectedInstrument = '';
+let authMode = 'login';
+let activePeerId = null;
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2600);
+}
+
+async function api(path, opts = {}) {
+  const headers = opts.headers || {};
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  if (!(opts.body instanceof FormData) && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(API_BASE + path, { ...opts, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || 'Ошибка сервера');
+  return data;
+}
+
+function initials(name) {
+  return (name || 'JH').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+}
+
+function avatarHtml(u) {
+  if (u.avatar_url) return `<img src="${API_BASE}${u.avatar_url}" alt="${u.name}">`;
+  return initials(u.name);
+}
+
+async function init() {
+  if (token) {
+    try { currentUser = await api('/api/users/me'); } catch { token = ''; localStorage.removeItem('jamhub_token'); }
+  }
+  renderAuthHeader();
+  loadUsers();
+  loadEvents();
+  loadCommunities();
+  renderProfile();
+}
+
+function renderAuthHeader() {
+  const lbl = document.getElementById('headerUserLabel');
+  const btn = document.getElementById('authActionBtn');
+  if (currentUser) {
+    lbl.textContent = currentUser.name.split(' ')[0];
+    btn.textContent = 'Профиль';
+    btn.onclick = () => switchTab('profile', document.querySelectorAll('.nav-btn')[3]);
+  } else {
+    lbl.textContent = 'Гость';
+    btn.textContent = 'Войти';
+    btn.onclick = openAuthModal;
+  }
+}
+
+function switchTab(tab, btnEl) {
+  ['search', 'events', 'chats', 'profile'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+  });
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  if (tab === 'chats') loadChats();
+  if (tab === 'profile') renderProfile();
+}
+
+function setInstrument(inst, el) {
+  selectedInstrument = inst;
+  document.querySelectorAll('#instrumentChips .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  loadUsers();
+}
+
+async function loadUsers() {
+  const q = document.getElementById('searchInput').value;
+  const city = document.getElementById('cityFilter').value;
+  const company = document.getElementById('companyFilter').checked;
+  const params = new URLSearchParams({ q, instrument: selectedInstrument, city, company_only: company });
+  const users = await api('/api/users?' + params.toString());
+  const box = document.getElementById('usersList');
+  if (!users.length) {
+    box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">По вашему запросу никого не найдено</div>';
+    return;
+  }
+  box.innerHTML = users.map(u => `
+    <div class="card user-card">
+      <div class="avatar">${avatarHtml(u)}</div>
+      <div class="user-info">
+        <div class="user-name">
+          <span>${u.name}, ${u.age}</span>
+          <span class="match-badge">Совпадение ${u.match_score}%</span>
+        </div>
+        <div class="user-meta">${u.role}${u.instrument ? ' • ' + u.instrument : ''} • ${u.city}</div>
+        <div class="user-bio">${u.bio || 'Жанры: ' + u.genres}</div>
+        <div class="card-actions">
+          <span class="tag-online">${u.is_online ? '● Онлайн' : '○ Был(а) недавно'}</span>
+          <button class="btn-primary" onclick="startChat(${u.id}, '${u.name.replace(/'/g, '')}')">Написать</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadEvents() {
+  const events = await api('/api/events');
+  document.getElementById('eventsList').innerHTML = events.map(ev => `
+    <div class="card">
+      <div class="user-name">
+        <span>${ev.title}</span>
+        <span class="match-badge">${ev.genre}</span>
+      </div>
+      <div class="user-meta">📅 ${ev.event_date} в ${ev.event_time} • 📍 ${ev.city}, ${ev.address}</div>
+      <div class="user-bio">${ev.description}</div>
+      <div class="card-actions">
+        <span style="font-size:12px;color:var(--muted);">Организатор: ${ev.organizer_name}</span>
+        <button class="${ev.is_favorite ? 'btn-primary' : 'btn-outline'}" style="padding:5px 12px;font-size:12px;" onclick="toggleFav(${ev.id})">
+          ★ ${ev.is_favorite ? 'В избранном' : 'Избранное'} (${ev.favorites_count})
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function toggleFav(eventId) {
+  if (!currentUser) return openAuthModal();
+  await api(`/api/events/${eventId}/favorite`, { method: 'POST' });
+  loadEvents();
+}
+
+async function loadCommunities() {
+  const list = await api('/api/communities');
+  document.getElementById('communitiesList').innerHTML = list.map(c => `
+    <div class="card">
+      <div class="user-name"><span>${c.name}</span><span class="match-badge">${c.members_count} уч.</span></div>
+      <div class="user-meta">${c.city} • ${c.genre}</div>
+      <div class="user-bio">${c.description}</div>
+    </div>
+  `).join('');
+}
+
+async function loadChats() {
+  const box = document.getElementById('chatsList');
+  if (!currentUser) {
+    box.innerHTML = '<div class="card" style="text-align:center;">Войдите в аккаунт, чтобы открыть чаты.</div>';
+    return;
+  }
+  const chats = await api('/api/chats');
+  if (!chats.length) {
+    box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Пока нет диалогов. Нажмите «Написать» на карточке музыканта!</div>';
+    return;
+  }
+  box.innerHTML = chats.map(c => `
+    <div class="card chat-item" onclick="startChat(${c.id}, '${c.name.replace(/'/g, '')}')">
+      <div class="avatar">${avatarHtml(c)}</div>
+      <div class="chat-preview">
+        <div class="user-name"><span>${c.name}</span><span style="font-size:11px;color:var(--muted);">${c.is_online ? 'Онлайн' : ''}</span></div>
+        <div class="chat-last">${c.last_message}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function startChat(peerId, peerName) {
+  if (!currentUser) return openAuthModal();
+  activePeerId = peerId;
+  switchTab('chats', document.querySelectorAll('.nav-btn')[2]);
+  document.getElementById('chatListView').classList.add('hidden');
+  document.getElementById('chatThreadView').classList.remove('hidden');
+  document.getElementById('chatPeerName').textContent = peerName;
+  const data = await api(`/api/chats/${peerId}`);
+  const box = document.getElementById('chatMessages');
+  box.innerHTML = data.messages.map(m => `
+    <div class="bubble ${m.sender_id === currentUser.id ? 'me' : 'them'}">${m.text}</div>
+  `).join('');
+}
+
+function closeChatThread() {
+  document.getElementById('chatThreadView').classList.add('hidden');
+  document.getElementById('chatListView').classList.remove('hidden');
+  loadChats();
+}
+
+async function sendMessage() {
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text || !activePeerId) return;
+  await api(`/api/chats/${activePeerId}`, { method: 'POST', body: JSON.stringify({ text }) });
+  inp.value = '';
+  startChat(activePeerId, document.getElementById('chatPeerName').textContent);
+}
+
+function renderProfile() {
+  const guest = document.getElementById('profileGuest');
+  const logged = document.getElementById('profileLogged');
+  if (!currentUser) { guest.classList.remove('hidden'); logged.classList.add('hidden'); return; }
+  guest.classList.add('hidden'); logged.classList.remove('hidden');
+  document.getElementById('profName').textContent = `${currentUser.name}, ${currentUser.age}`;
+  document.getElementById('profMeta').textContent = `${currentUser.city} • ${currentUser.role}${currentUser.instrument ? ' (' + currentUser.instrument + ')' : ''}`;
+  document.getElementById('profBio').textContent = currentUser.bio || 'Расскажите о своём музыкальном опыте...';
+  document.getElementById('profGenres').textContent = 'Жанры: ' + (currentUser.genres || 'Не указаны');
+  const img = document.getElementById('profilePhotoImg');
+  const ph = document.getElementById('profilePhotoPlaceholder');
+  if (currentUser.avatar_url) {
+    img.src = API_BASE + currentUser.avatar_url; img.classList.remove('hidden'); ph.classList.add('hidden');
+  } else {
+    img.classList.add('hidden'); ph.classList.remove('hidden');
+  }
+}
+
+async function uploadProfilePhoto(input) {
+  if (!input.files.length) return;
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  try {
+    const up = await api('/api/upload/photo', { method: 'POST', body: fd });
+    currentUser = await api('/api/users/me', { method: 'PUT', body: JSON.stringify({ avatar_url: up.url }) });
+    renderProfile(); toast('Фото обновлено!');
+  } catch (e) { toast(e.message); }
+}
+
+function openAuthModal() { document.getElementById('authModal').classList.add('open'); }
+function openEventModal() { if (!currentUser) return openAuthModal(); document.getElementById('eventModal').classList.add('open'); }
+function openEditProfileModal() {
+  document.getElementById('editName').value = currentUser.name;
+  document.getElementById('editCity').value = currentUser.city;
+  document.getElementById('editInstrument').value = currentUser.instrument;
+  document.getElementById('editGenres').value = currentUser.genres;
+  document.getElementById('editBio').value = currentUser.bio;
+  document.getElementById('editProfileModal').classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function setAuthMode(mode) {
+  authMode = mode;
+  document.getElementById('modeLoginBtn').classList.toggle('active', mode === 'login');
+  document.getElementById('modeRegBtn').classList.toggle('active', mode === 'register');
+  document.getElementById('loginFields').classList.toggle('hidden', mode !== 'login');
+  document.getElementById('regFields').classList.toggle('hidden', mode !== 'register');
+  document.getElementById('authTitle').textContent = mode === 'login' ? 'Вход в JamHub' : 'Регистрация в JamHub';
+}
+
+function toggleInstrumentReq() {
+  const role = document.getElementById('regRole').value;
+  document.getElementById('regInstrumentGroup').classList.toggle('hidden', role !== 'Музыкант');
+}
+
+async function submitAuth() {
+  try {
+    if (authMode === 'login') {
+      const res = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: document.getElementById('loginEmail').value, password: document.getElementById('loginPass').value })
+      });
+      token = res.token; currentUser = res.user;
+    } else {
+      const fileInp = document.getElementById('regPhotoFile');
+      if (!fileInp.files.length) return toast('Добавьте фото профиля!');
+      const fd = new FormData(); fd.append('file', fileInp.files[0]);
+      const up = await api('/api/upload/photo', { method: 'POST', body: fd });
+      const res = await api('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('regName').value,
+          email: document.getElementById('regEmail').value,
+          password: document.getElementById('regPass').value,
+          role: document.getElementById('regRole').value,
+          instrument: document.getElementById('regInstrument').value,
+          city: document.getElementById('regCity').value,
+          genres: document.getElementById('regGenres').value,
+          avatar_url: up.url
+        })
+      });
+      token = res.token; currentUser = res.user;
+    }
+    localStorage.setItem('jamhub_token', token);
+    closeModal('authModal'); renderAuthHeader(); renderProfile(); loadUsers();
+    toast('Добро пожаловать в JamHub!');
+  } catch (e) { toast(e.message); }
+}
+
+async function saveProfileEdit() {
+  currentUser = await api('/api/users/me', {
+    method: 'PUT',
+    body: JSON.stringify({
+      name: document.getElementById('editName').value,
+      city: document.getElementById('editCity').value,
+      instrument: document.getElementById('editInstrument').value,
+      genres: document.getElementById('editGenres').value,
+      bio: document.getElementById('editBio').value
+    })
+  });
+  closeModal('editProfileModal'); renderProfile(); toast('Профиль сохранён');
+}
+
+async function createEvent() {
+  await api('/api/events', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: document.getElementById('evTitle').value,
+      event_date: document.getElementById('evDate').value,
+      event_time: document.getElementById('evTime').value,
+      city: document.getElementById('evCity').value,
+      address: document.getElementById('evAddress').value,
+      description: document.getElementById('evDesc').value
+    })
+  });
+  closeModal('eventModal'); loadEvents(); toast('Событие опубликовано!');
+}
+
+function logout() {
+  token = ''; currentUser = null; localStorage.removeItem('jamhub_token');
+  renderAuthHeader(); renderProfile(); loadUsers(); toast('Вы вышли из аккаунта');
+}
+
+init();
+</script>
+</body>
+</html>
