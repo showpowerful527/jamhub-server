@@ -1,0 +1,6 @@
+{
+  "appId": "ru.jamhub.app",
+  "appName": "JamHub",
+  "webDir": "frontend",
+  "bundledWebRuntime": false
+}
