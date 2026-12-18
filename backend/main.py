@@ -66,7 +66,7 @@ def is_recently_online(last_seen: str) -> bool:
 
 
 def format_last_seen(last_seen: str, online_flag: bool = False) -> str:
-    if online_flag or is_recently_online(last_seen):
+    if online_flag:
         return "Онлайн"
     if not last_seen:
         return "Был(а) недавно"
@@ -249,6 +249,7 @@ def init_db() -> None:
                 community_id INTEGER NOT NULL REFERENCES communities(id),
                 author_id INTEGER NOT NULL REFERENCES users(id),
                 text TEXT NOT NULL,
+                image_url TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """))
@@ -256,6 +257,7 @@ def init_db() -> None:
         safe_add_column(conn, "users", "playlist_url", "TEXT DEFAULT ''")
         safe_add_column(conn, "users", "last_seen", "TEXT DEFAULT ''")
         safe_add_column(conn, "messages", "is_read", "INTEGER DEFAULT 0")
+        safe_add_column(conn, "community_posts", "image_url", "TEXT DEFAULT ''")
 
         now_str = utc_now_iso()
         cnt = conn.execute(text("SELECT COUNT(*) FROM users")).scalar_one()
@@ -389,8 +391,16 @@ class EventCreateRequest(BaseModel):
     description: str
 
 
+class CommunityCreateRequest(BaseModel):
+    name: str
+    city: str = "Москва"
+    genre: str = "Рок"
+    description: str = ""
+
+
 class CommunityPostRequest(BaseModel):
-    text: str
+    text: str = ""
+    image_url: str = ""
 
 
 STOP_WORDS = {
@@ -462,7 +472,7 @@ def serialize_user(row_map: dict, me: Optional[dict] = None) -> dict:
     d.pop("password_hash", None)
     d["looking_for_company"] = bool(d.get("looking_for_company"))
     last_seen = str(d.get("last_seen") or "")
-    online_now = is_recently_online(last_seen) or bool(d.get("is_online"))
+    online_now = is_recently_online(last_seen)
     d["is_online"] = online_now
     d["last_seen"] = last_seen
     d["status_text"] = format_last_seen(last_seen, online_now)
@@ -646,7 +656,7 @@ def list_chats(user_id: int = Depends(get_current_user_id)):
     for r in rows:
         d = dict(r)
         last_seen = str(d.get("last_seen") or "")
-        online_now = is_recently_online(last_seen) or bool(d.get("is_online"))
+        online_now = is_recently_online(last_seen)
         d["is_online"] = online_now
         d["last_seen"] = last_seen
         d["status_text"] = format_last_seen(last_seen, online_now)
@@ -677,7 +687,7 @@ def get_chat_messages(peer_id: int, user_id: int = Depends(get_current_user_id))
         ).mappings().all()
     peer_d = dict(peer)
     last_seen = str(peer_d.get("last_seen") or "")
-    online_now = is_recently_online(last_seen) or bool(peer_d.get("is_online"))
+    online_now = is_recently_online(last_seen)
     peer_d["is_online"] = online_now
     peer_d["last_seen"] = last_seen
     peer_d["status_text"] = format_last_seen(last_seen, online_now)
@@ -820,6 +830,41 @@ def list_communities(current_user_id: Optional[int] = Depends(get_optional_user_
     return res
 
 
+@app.post("/api/communities")
+def create_community(req: CommunityCreateRequest, user_id: int = Depends(get_current_user_id)):
+    name = req.name.strip()
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Введите название сообщества")
+    city = req.city.strip() or "Москва"
+    genre = req.genre.strip() or "Рок"
+    description = req.description.strip()
+    with engine.begin() as conn:
+        conn.execute(
+            text("""INSERT INTO communities (name, city, genre, description, members_count)
+                    VALUES (:name, :city, :genre, :desc, 1)"""),
+            {"name": name, "city": city, "genre": genre, "desc": description},
+        )
+        row = conn.execute(
+            text("SELECT id, name, city, genre, description, members_count FROM communities WHERE name = :name ORDER BY id DESC LIMIT 1"),
+            {"name": name},
+        ).mappings().first()
+        cid = row["id"]
+        conn.execute(
+            text("INSERT INTO community_members (community_id, user_id) VALUES (:cid, :uid)"),
+            {"cid": cid, "uid": user_id},
+        )
+    return {
+        "id": cid,
+        "name": row["name"],
+        "city": row["city"],
+        "genre": row["genre"],
+        "description": row["description"],
+        "members_count": 1,
+        "posts_count": 0,
+        "is_member": True,
+    }
+
+
 @app.get("/api/communities/{community_id}")
 def get_community_detail(community_id: int, current_user_id: Optional[int] = Depends(get_optional_user_id)):
     with engine.connect() as conn:
@@ -840,7 +885,7 @@ def get_community_detail(community_id: int, current_user_id: Optional[int] = Dep
         ).mappings().all()
         posts_rows = conn.execute(
             text("""
-                SELECT cp.id, cp.community_id, cp.author_id, cp.text, cp.created_at,
+                SELECT cp.id, cp.community_id, cp.author_id, cp.text, COALESCE(cp.image_url, '') AS image_url, cp.created_at,
                        u.name AS author_name, u.avatar_url AS author_avatar_url, u.role AS author_role
                 FROM community_posts cp
                 JOIN users u ON u.id = cp.author_id
@@ -913,8 +958,10 @@ def toggle_community_membership(community_id: int, user_id: int = Depends(get_cu
 
 @app.post("/api/communities/{community_id}/posts")
 def create_community_post(community_id: int, req: CommunityPostRequest, user_id: int = Depends(get_current_user_id)):
-    if not req.text.strip():
-        raise HTTPException(status_code=400, detail="Текст поста не может быть пустым")
+    post_text = req.text.strip()
+    post_image = req.image_url.strip()
+    if not post_text and not post_image:
+        raise HTTPException(status_code=400, detail="Добавьте текст или фото для поста")
     with engine.begin() as conn:
         c = conn.execute(text("SELECT id FROM communities WHERE id = :cid"), {"cid": community_id}).fetchone()
         if not c:
@@ -929,12 +976,12 @@ def create_community_post(community_id: int, req: CommunityPostRequest, user_id:
                 {"cid": community_id, "uid": user_id},
             )
         conn.execute(
-            text("INSERT INTO community_posts (community_id, author_id, text) VALUES (:cid, :aid, :t)"),
-            {"cid": community_id, "aid": user_id, "t": req.text.strip()},
+            text("INSERT INTO community_posts (community_id, author_id, text, image_url) VALUES (:cid, :aid, :t, :img)"),
+            {"cid": community_id, "aid": user_id, "t": post_text, "img": post_image},
         )
         post = conn.execute(
             text("""
-                SELECT cp.id, cp.community_id, cp.author_id, cp.text, cp.created_at,
+                SELECT cp.id, cp.community_id, cp.author_id, cp.text, COALESCE(cp.image_url, '') AS image_url, cp.created_at,
                        u.name AS author_name, u.avatar_url AS author_avatar_url, u.role AS author_role
                 FROM community_posts cp
                 JOIN users u ON u.id = cp.author_id
